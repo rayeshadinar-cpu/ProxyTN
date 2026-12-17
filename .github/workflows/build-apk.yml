@@ -1,0 +1,90 @@
+name: Build ProxyTN APK
+
+on:
+  push:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout kode
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependensi npm
+        run: npm install
+
+      - name: Inisialisasi & tambah platform Android jika belum ada
+        run: |
+          if [ ! -f "capacitor.config.json" ] && [ ! -f "capacitor.config.ts" ]; then
+            npx cap init ProxyTN com.proxynesia.proxytn --web-dir=www
+          fi
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Set nama aplikasi menjadi ProxyTN & izin internet
+        run: |
+          python3 -c '
+          from pathlib import Path
+          import re
+
+          strings_path = Path("android/app/src/main/res/values/strings.xml")
+          if strings_path.exists():
+              txt = strings_path.read_text(encoding="utf-8")
+              txt = re.sub(
+                  r"<string name=\"app_name\">.*?</string>",
+                  "<string name=\"app_name\">ProxyTN</string>",
+                  txt,
+              )
+              strings_path.write_text(txt, encoding="utf-8")
+
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          if manifest_path.exists():
+              mtxt = manifest_path.read_text(encoding="utf-8")
+              if "android.permission.INTERNET" not in mtxt:
+                  mtxt = mtxt.replace(
+                      "<application",
+                      "<uses-permission android:name=\"android.permission.INTERNET\" />\n    <application",
+                      1,
+                  )
+              if "android:usesCleartextTraffic" not in mtxt:
+                  mtxt = mtxt.replace(
+                      "<application",
+                      "<application android:usesCleartextTraffic=\"true\"",
+                      1,
+                  )
+              manifest_path.write_text(mtxt, encoding="utf-8")
+          '
+
+      - name: Build Debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+
+      - name: Salin & beri nama ProxyTN-debug.apk
+        run: |
+          mkdir -p dist-apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist-apk/ProxyTN-debug.apk
+
+      - name: Upload APK sebagai Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProxyTN-APK
+          path: dist-apk/ProxyTN-debug.apk

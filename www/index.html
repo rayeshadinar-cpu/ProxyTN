@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ProxyTN</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 900px;
+        margin: 16px auto;
+        padding: 0 14px;
+        background: #f8fafc;
+        color: #0f172a;
+      }
+
+      .card {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 14px;
+        margin-bottom: 14px;
+      }
+
+      input,
+      select,
+      button {
+        padding: 8px 10px;
+        border-radius: 6px;
+        border: 1px solid #cbd5e1;
+        margin-right: 6px;
+        margin-bottom: 6px;
+      }
+
+      button {
+        background: #0f172a;
+        color: #fff;
+        cursor: pointer;
+        border: none;
+      }
+
+      button.connect {
+        background: #059669;
+      }
+
+      button.danger {
+        background: #dc2626;
+      }
+
+      .box {
+        background: #f1f5f9;
+        padding: 10px;
+        border-radius: 8px;
+        margin-top: 8px;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>ProxyTN</h2>
+
+    <div class="card">
+      <label for="apiBase">Alamat Server API Gateway:</label><br />
+      <input id="apiBase" value="http://127.0.0.1:3000" style="width: 260px" />
+      <button type="button" onclick="saveApiBase()">Simpan URL</button>
+      <div id="connStatus" class="box">
+        Belum terhubung ke server API. Jalankan <code>app.js</code> lalu masukkan URL
+        server/VPS jika bukan di perangkat yang sama.
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Cek Lokasi IP &amp; Langsung Koneksikan</h3>
+      <input
+        id="ipInput"
+        placeholder="Tempel IPv4/IPv6 atau socks5://user:pass@ip:port"
+        style="width: 320px"
+      />
+      <button type="button" onclick="checkIp()">Cek Lokasi IP</button>
+      <button type="button" class="connect" onclick="connectIp()">
+        Langsung Koneksikan
+      </button>
+      <button type="button" class="danger" onclick="disconnectIp()">Putuskan</button>
+      <div id="resultBox" class="box">Siap mengecek IP.</div>
+    </div>
+
+    <script>
+      const savedBase = localStorage.getItem("proxytn_api_base");
+      if (savedBase) document.getElementById("apiBase").value = savedBase;
+
+      function getBase() {
+        return document.getElementById("apiBase").value.trim().replace(/\/+$/, "");
+      }
+
+      function saveApiBase() {
+        localStorage.setItem("proxytn_api_base", getBase());
+        document.getElementById("connStatus").textContent =
+          "URL tersimpan: " + getBase();
+      }
+
+      async function checkIp() {
+        const input = document.getElementById("ipInput").value.trim();
+        const box = document.getElementById("resultBox");
+        box.textContent = "Mengecek lokasi IP...";
+
+        try {
+          const response = await fetch(getBase() + "/api/lookup-ip", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ input }),
+          });
+          const data = await response.json();
+
+          if (!response.ok) {
+            box.textContent = "Error: " + (data.error || "Gagal cek IP");
+            return;
+          }
+
+          box.innerHTML =
+            "<strong>IP:</strong> " +
+            data.geo.ip +
+            " (" +
+            data.geo.ipVersion.toUpperCase() +
+            ") | <strong>Negara:</strong> " +
+            data.geo.country +
+            " | <strong>Kota:</strong> " +
+            (data.geo.city || "-") +
+            " | <strong>ISP:</strong> " +
+            (data.geo.org || "-");
+        } catch (error) {
+          box.textContent = "Gagal menghubungi server API: " + error.message;
+        }
+      }
+
+      async function connectIp() {
+        const input = document.getElementById("ipInput").value.trim();
+        const box = document.getElementById("resultBox");
+        box.textContent = "Menghubungkan proxy...";
+
+        try {
+          const response = await fetch(getBase() + "/api/connect-direct", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ input }),
+          });
+          const data = await response.json();
+
+          if (!response.ok) {
+            box.textContent = "Error: " + (data.error || "Gagal koneksikan");
+            return;
+          }
+
+          box.innerHTML =
+            "<strong>Terkoneksi:</strong> " +
+            data.geo.ip +
+            " (" +
+            data.geo.country +
+            " / " +
+            (data.geo.city || "-") +
+            ")";
+        } catch (error) {
+          box.textContent = "Gagal menghubungi server API: " + error.message;
+        }
+      }
+
+      async function disconnectIp() {
+        const box = document.getElementById("resultBox");
+
+        try {
+          await fetch(getBase() + "/api/disconnect", { method: "POST" });
+          box.textContent = "Koneksi proxy diputus.";
+        } catch (error) {
+          box.textContent = "Gagal menghubungi server API: " + error.message;
+        }
+      }
+    </script>
+  </body>
+</html>
