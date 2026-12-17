@@ -1,0 +1,13 @@
+{
+  "name": "proxytn",
+  "version": "1.0.0",
+  "main": "app.js",
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0",
+    "express": "^4.19.2",
+    "https-proxy-agent": "^7.0.5",
+    "socks-proxy-agent": "^8.0.0"
+  }
+}
